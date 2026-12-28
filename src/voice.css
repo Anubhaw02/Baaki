@@ -1,0 +1,39 @@
+.voice-field {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #d8e2de);
+  border-radius: 12px;
+}
+.voice-field summary {
+  cursor: pointer;
+  color: var(--teal, #075b50);
+  font-weight: 600;
+}
+.voice-field summary svg {
+  vertical-align: text-bottom;
+  margin-right: 4px;
+}
+.voice-field label {
+  display: block;
+  margin: 10px 0;
+}
+.voice-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.voice-controls {
+  margin: 8px 0;
+}
+.workspace-access svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 540px) {
+  .workspace-access {
+    font-size: 0.78rem;
+  }
+  .workspace-access svg {
+    display: none;
+  }
+}

@@ -53,13 +53,19 @@ Open **Voice entry**. Record up to 28 seconds or select **Use example note**. Fo
 
 For the example, check that 100, 12, 10, 960 and 120 are in the correct fields. Confirmed payments exclude the separate transfer. If using typed text, the microphone step is skipped. Manual entry and built-in samples run locally without Sarvam. Use fictional information when presenting.
 
+## Edit an existing batch by voice
+
+Open **Voice edit** on a batch, or choose **Voice or text** from the edit form. Record a single correction, such as “Change the rate to 18 rupees per piece.” Check the transcript, extract the details, and review the highlighted source quote before saving. Fields you did not mention retain their existing values. Use **Enter payment by voice** in **Record payment** to add a payment and **Answer by voice** in **Balance check** to confirm repairs or allocate a payment.
+
+On Render, sign in to a private workspace for live transcription, extraction and Postgres storage. Use the public sample when sharing the ledger workflow. **Export ledger** creates a backup, and **Import ledger** adds missing batches to the signed-in workspace.
+
 ## Corrections and limits
 
 - **Back one answer** reopens the latest answer. **Restart check** reopens both. **Restore answers** undoes the last reopening while you stay on that batch and before you answer again. **Batch record → Change** targets either specific answer. These controls preserve the payment log.
 - Browser Back and Forward navigate between screens. Use **Edit** to correct the initial numbers. Changing the delivered or returned count reopens repair approval. Changing the separate payment reopens its allocation. Editing the confirmed total replaces the individual payment log after a warning.
 - **Payments** records a new payment or reverses a later entry using the bin icon. Assign any remainder of a split to the other batch manually. **Statements** lists printable summaries.
 - Each batch supports one rate, one contractor and one uncertain transfer. There is no automatic bank matching, deduction handling, contractor verification or collection of money. The record is an estimate based on the inputs.
-- The browser stores the ledger, source notes and saved request metadata locally. Anyone using that profile can see them. Clearing site data erases them. A different browser profile has a different ledger. Save copies of important statements. The local server sends selected inputs to Sarvam when you use an AI feature.
+- The local app and the public sample use browser storage. A signed-in hosted workspace stores its ledger in Postgres. The temporary database expires after 30 days. Use **Export ledger** to keep a backup. Selected inputs are sent to Sarvam when you use an AI feature.
 
 ## How to explain the build
 

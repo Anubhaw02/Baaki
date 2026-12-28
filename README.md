@@ -22,9 +22,17 @@ Open [Baaki on this computer](http://127.0.0.1:4173). To work on the source with
 
 ## Public demo on Render
 
-Create a Node web service from the repository. Use `npm ci --include=dev && npm run build` as the build command, `npm start` as the start command, and `/healthz` as the health check. The service uses the port and HTTPS hostname provided by Render.
+The [Render Blueprint](render.yaml) declares a Node web service and temporary Postgres database in Singapore. Keep both in the same region. On an existing service, apply the same settings and configure the following environment secrets.
 
-The public demo includes manual entry, sample batches, settlement calculations and statements in English and Hindi. To try live Sarvam features with a key, follow the local setup above.
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Internal Render Postgres connection string |
+| `BAAKI_ACCESS_CODE` | A random workspace access code, 24 characters or more |
+| `SARVAM_API_KEY` | Your private Sarvam API key |
+
+Visitors can try sample batches and enter records in their own browser. Sign in to the private workspace to use live Sarvam and save records in Postgres. The access code opens one shared workspace. Share it only with trusted collaborators. If another tab saves first, reload the ledger before trying again. The free database expires after 30 days. Move records to durable storage before relying on the app for ongoing work. To carry existing browser records into the hosted workspace, open **My ledger → Export ledger** in the original browser, then choose **Import ledger** while signed in on Render. Existing batch IDs are kept.
+
+Use **Voice entry** for a new batch. Open **Edit batch → Voice or text** or **Voice edit** to correct an existing batch. Say which fields to replace, such as “Change the rate to 18 rupees per piece.” Check the suggested fields and choose **Save changes**. Use **Enter payment by voice** for a new payment and **Answer by voice** to confirm a repair count or payment allocation. Manual controls remain available on each screen.
 
 ## A one-minute test
 

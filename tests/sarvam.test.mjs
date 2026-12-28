@@ -73,6 +73,21 @@ test('Vision polls and gets document blocks without storing the image', async ()
   assert.equal(calls[0].body.get('model'), 'sarvam-vision-v1')
   assert.ok(calls[2].url.endsWith('/job/abc/results'))
 })
+test('voice input uses 105B, quotes the amount, and rejects fabricated excerpts', async () => {
+  const { api, calls } = fake([
+    { choices: [{ message: { content: '{"value":270,"quote":"270 rupees"}' } }] },
+    { choices: [{ message: { content: '{"value":270,"quote":"700 rupees"}' } }] },
+  ])
+  const result = await api.voiceValue({ field: 'payment', text: 'I received 270 rupees today.' })
+  assert.equal(result.value, '270')
+  assert.equal(result.quote, '270 rupees')
+  assert.equal(calls[0].body.model, 'sarvam-105b-conversations')
+  await assert.rejects(
+    api.voiceValue({ field: 'allocation', text: '270 rupees is for this batch.' }),
+    /invalidDraft/,
+  )
+})
+
 test('missing or unsafe provider references do not become fabricated receipt IDs', async () => {
   const { api } = fake([
     { audios: ['YQ=='] },

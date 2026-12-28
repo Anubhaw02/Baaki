@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Mic, FileUp, Square, Sparkles, LoaderCircle, Trash2, Pencil, Info, ArrowRight } from 'lucide-react'
+import React, { useState, useRef } from 'react'
+import { Mic, FileUp, Sparkles, LoaderCircle, Trash2, Pencil, Info, ArrowRight } from 'lucide-react'
 import { useApp, Modal, errors, Garment } from './ui.jsx'
 import { exampleNote } from './services.mjs'
 import { Receipts } from './Sarvam.jsx'
 import { paise, valid } from './settlement.mjs'
+import { VoiceRecorder } from './Voice.jsx'
 
 const empty = {
   title: '',
@@ -18,7 +19,7 @@ const empty = {
 }
 const today = () => new Date().toLocaleDateString('sv-SE')
 export function Editor({ original, initialMode, save, remove, close }) {
-  const { t, configured, publicDemo, lang, ask } = useApp()
+  const { t, configured, publicDemo, signedIn, lang, ask } = useApp()
   const [data, set] = useState(() =>
     original
       ? {
@@ -35,10 +36,10 @@ export function Editor({ original, initialMode, save, remove, close }) {
   const [sourceMode, setSource] = useState(null)
   const [error, fail] = useState('')
   const [busy, setBusy] = useState('')
-  const [elapsed, tick] = useState(0)
+  const [recording, setRecording] = useState(false)
+  const [correction, setCorrection] = useState('')
+  const sourceText = original ? correction : data.note
   const [confirmDrop, drop] = useState(false)
-  const rec = useRef()
-  const mounted = useRef(true)
   const fieldRefs = useRef()
   const update = (key, value) => {
     set((d) => ({ ...d, [key]: value }))
@@ -50,72 +51,17 @@ export function Editor({ original, initialMode, save, remove, close }) {
     go(m)
     fail('')
   }
-  useEffect(
-    () => () => {
-      mounted.current = false
-      stop()
-    },
-    [],
-  )
-  function stop() {
-    const x = rec.current
-    if (x) {
-      clearInterval(x.interval)
-      if (x.recorder.state !== 'inactive') x.recorder.stop()
-      x.stream.getTracks().forEach((track) => track.stop())
-      rec.current = null
+  function editSource(text) {
+    if (original) {
+      setCorrection(text)
+      fail('')
+    } else {
+      update('note', text)
     }
   }
-  async function record() {
-    if (rec.current) {
-      stop()
-      return
-    }
-    let stream
-    try {
-      setBusy('opening')
-      fail('')
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (!mounted.current) {
-        stream.getTracks().forEach((track) => track.stop())
-        return
-      }
-      const recorder = new MediaRecorder(stream)
-      const chunks = []
-      recorder.ondataavailable = (e) => {
-        if (e.data.size) chunks.push(e.data)
-      }
-      recorder.onstop = async () => {
-        if (!mounted.current) return
-        setBusy('transcribe')
-        try {
-          const blob = new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
-          const r = await ask('transcribe', blob)
-          track((entries) => [...entries, r.receipt])
-          update('note', data.note ? data.note + '\n' + r.text : r.text)
-        } catch (e) {
-          fail(errors(e.message, t))
-        } finally {
-          setBusy('')
-        }
-      }
-      recorder.start()
-      let i = 0
-      tick(0)
-      setBusy('record')
-      rec.current = {
-        stream,
-        recorder,
-        interval: setInterval(() => {
-          tick(++i)
-          if (i === 28) stop()
-        }, 1000),
-      }
-    } catch {
-      stream?.getTracks().forEach((track) => track.stop())
-      fail(errors('mic', t))
-      setBusy('')
-    }
+  function receiveTranscript(result) {
+    editSource(result.text)
+    track((entries) => [...entries, result.receipt].slice(-20))
   }
   async function upload(e) {
     const file = e.target.files[0]
@@ -141,19 +87,32 @@ export function Editor({ original, initialMode, save, remove, close }) {
     setBusy('extract')
     fail('')
     try {
-      const r = await ask('extract', { text: data.note })
-      track((entries) => [...entries, r.receipt])
+      const r = await ask('extract', { text: sourceText, editing: !!original })
+      const proposed = { ...r.draft }
+      if (original?.payments?.length && 'paid' in proposed) {
+        delete proposed.paid
+        if (!Object.keys(proposed).length) {
+          fail(
+            t(
+              'Use Record payment for a new payment. To correct an existing total, review the payment history in the manual editor.',
+              'नए भुगतान के लिए भुगतान जोड़ें चुनें। कुल राशि बदलने से पहले भुगतान इतिहास जाँचें।',
+            ),
+          )
+          return
+        }
+      }
+      track((entries) => [...entries, r.receipt].slice(-20))
       setSource(mode)
       set((d) => ({
         ...d,
         ...Object.fromEntries(
-          ['title', 'client', 'rate', 'pieces', 'returned', 'paid', 'transfer'].map((k) => [
+          ['title', 'client', 'rate', 'pieces', 'returned', 'paid', 'transfer', 'date'].map((k) => [
             k,
-            r.draft[k] ?? '',
+            proposed[k] ?? (original || k === 'date' ? d[k] : ''),
           ]),
         ),
       }))
-      setQuotes(r.quotes)
+      setQuotes(Object.fromEntries(Object.entries(r.quotes).filter(([key]) => key in proposed)))
       go('manual')
     } catch (e) {
       fail(errors(e.message, t))
@@ -209,15 +168,16 @@ export function Editor({ original, initialMode, save, remove, close }) {
   const manual = mode === 'manual'
   return (
     <Modal close={close} title={original ? t('Edit batch', 'बैच बदलें') : t('New batch', 'नया बैच')}>
-      {!original && (
-        <div className="tabs">
-          {[
-            ['manual', Pencil, t('Manual', 'खुद भरें')],
-            ['voice', Mic, t('Voice or text', 'बोलें या लिखें')],
-            ['scan', FileUp, t('Scan slip', 'पर्ची पढ़ें')],
-          ].map(([key, Icon, title]) => (
+      <div className="tabs">
+        {[
+          ['manual', Pencil, t('Manual', 'खुद भरें')],
+          ['voice', Mic, t('Voice or text', 'बोलें या लिखें')],
+          ['scan', FileUp, t('Scan slip', 'पर्ची पढ़ें')],
+        ]
+          .filter(([key]) => !original || key !== 'scan')
+          .map(([key, Icon, title]) => (
             <button
-              disabled={!!busy}
+              disabled={!!busy || recording}
               className={mode === key ? 'chosen' : ''}
               key={key}
               onClick={() => changeMode(key)}
@@ -226,8 +186,7 @@ export function Editor({ original, initialMode, save, remove, close }) {
               {title}
             </button>
           ))}
-        </div>
-      )}
+      </div>
       {!manual ? (
         <section className="entry">
           <div className="model-line">
@@ -236,10 +195,15 @@ export function Editor({ original, initialMode, save, remove, close }) {
           </div>
           <p className="desc">
             {voice
-              ? t(
-                  'Describe one batch in Hindi, English or Hinglish. Include the rate, number of pieces, repairs and payments.',
-                  'एक बैच का वर्णन हिंदी, अंग्रेज़ी या हिंग्लिश में करें। दर, पीस, मरम्मत और भुगतान बताएँ।',
-                )
+              ? original
+                ? t(
+                    'Say only what changed, such as “Change the rate to 18 rupees per piece.” Check the suggestion before saving.',
+                    'सिर्फ़ बदलाव बताएँ, जैसे “दर 18 रुपये प्रति पीस कर दें।” सेव करने से पहले सुझाव जाँचें।',
+                  )
+                : t(
+                    'Describe one batch in Hindi, English or Hinglish. Include the rate, number of pieces, repairs and payments.',
+                    'एक बैच का वर्णन हिंदी, अंग्रेज़ी या हिंग्लिश में करें। दर, पीस, मरम्मत और भुगतान बताएँ।',
+                  )
               : t(
                   'Upload one clear job slip. Use the display language that matches the slip.',
                   'एक साफ़ पर्ची दें। पर्ची के अनुसार ऐप की भाषा चुनें।',
@@ -258,30 +222,14 @@ export function Editor({ original, initialMode, save, remove, close }) {
               <Info />
               {publicDemo
                 ? t(
-                    'Live Sarvam tools are available in the local app. Choose Manual to enter a batch here.',
-                    'Sarvam के लाइव टूल स्थानीय ऐप में उपलब्ध हैं। यहाँ बैच दर्ज करने के लिए खुद भरें चुनें।',
+                    'Sign in to use live voice tools, or choose Manual to enter a batch here.',
+                    'लाइव वॉइस के लिए साइन इन करें, या बैच दर्ज करने के लिए खुद भरें चुनें।',
                   )
                 : errors('key', t)}
             </p>
           )}
           {voice ? (
-            <button
-              className={'recordbtn ' + (busy === 'record' ? 'active' : '')}
-              disabled={!configured || (!!busy && busy !== 'record')}
-              onClick={record}
-            >
-              {busy === 'record' ? (
-                <>
-                  <Square />
-                  {t('Stop', 'रोकें')} · {elapsed}/28s
-                </>
-              ) : (
-                <>
-                  <Mic />
-                  {t('Record up to 28 seconds', '28 सेकंड तक रिकॉर्ड करें')}
-                </>
-              )}
-            </button>
+            <VoiceRecorder disabled={!!busy} receive={receiveTranscript} onBusy={setRecording} />
           ) : (
             <>
               <input
@@ -317,10 +265,10 @@ export function Editor({ original, initialMode, save, remove, close }) {
             {t('Check the source text', 'मूल नोट जाँचें')}
             <textarea
               rows={5}
-              value={data.note}
-              disabled={!!busy}
+              value={sourceText}
+              disabled={!!busy || recording}
               maxLength={6000}
-              onChange={(e) => update('note', e.target.value)}
+              onChange={(e) => editSource(e.target.value)}
               placeholder={t('Write or paste the details here…', 'यहाँ जानकारी लिखें…')}
             />
           </label>
@@ -333,15 +281,21 @@ export function Editor({ original, initialMode, save, remove, close }) {
           <div className="modalbar">
             <button
               className="link"
-              disabled={!!busy || !!data.note.trim()}
-              onClick={() => update('note', exampleNote(t))}
+              disabled={!!busy || recording || !!sourceText.trim()}
+              onClick={() =>
+                editSource(
+                  original
+                    ? t('Change the rate to 18 rupees per piece.', 'दर 18 रुपये प्रति पीस कर दें।')
+                    : exampleNote(t),
+                )
+              }
             >
               {t('Use example note', 'उदाहरण भरें')}
             </button>
             <button
               className="primary"
               onClick={extract}
-              disabled={!!busy || !configured || !data.note.trim() || data.note.length > 6000}
+              disabled={!!busy || recording || !configured || !sourceText.trim() || sourceText.length > 6000}
             >
               <Sparkles />
               {t('Extract details', 'जानकारी निकालें')}
@@ -457,10 +411,9 @@ export function Editor({ original, initialMode, save, remove, close }) {
             </p>
           )}
           <p className="helper">
-            {t(
-              'Saved in this browser. Anyone using this browser profile can access these records.',
-              'इसी ब्राउज़र में सेव होगा। इस प्रोफ़ाइल का उपयोग करने वाले ये रिकॉर्ड देख सकते हैं।',
-            )}
+            {signedIn && !original?.id?.startsWith('sample-')
+              ? t('Saved in your signed-in workspace.', 'साइन इन किए हुए वर्कस्पेस में सेव होगा।')
+              : t('Saved in this browser profile.', 'इसी ब्राउज़र प्रोफ़ाइल में सेव होगा।')}
           </p>
           <div className="modalbar">
             {original ? (

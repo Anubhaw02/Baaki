@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { reconcile, answer, confirmed, paise, money as m } from './settlement.mjs'
 import { useApp, Status, label, Modal, Listen, dateLabel } from './ui.jsx'
+import { VoiceField } from './Voice.jsx'
 import { Receipts } from './Sarvam.jsx'
 
 export function describe(b, t) {
@@ -122,7 +123,7 @@ export function Scenarios({ b, close }) {
   )
 }
 
-export function Settlement({ b, update, onEdit, onPay, onStatement, onScenarios }) {
+export function Settlement({ b, update, onEdit, onVoiceEdit, onPay, onStatement, onScenarios }) {
   const { t } = useApp()
   const s = reconcile(b)
   const [restore, setRestore] = useState(null)
@@ -197,10 +198,15 @@ export function Settlement({ b, update, onEdit, onPay, onStatement, onScenarios 
               {dateLabel(b, t)}
             </p>
           </div>
-          <button className="subtle" onClick={onEdit}>
-            <Pencil />
-            {t('Edit', 'बदलें')}
-          </button>
+          <div className="actionrow">
+            <button className="subtle" onClick={onEdit}>
+              <Pencil />
+              {t('Edit', 'बदलें')}
+            </button>
+            <button className="outline" onClick={onVoiceEdit}>
+              {t('Voice edit', 'बोलकर बदलें')}
+            </button>
+          </div>
         </div>
         <div className="banner">
           <div>
@@ -287,6 +293,27 @@ export function Settlement({ b, update, onEdit, onPay, onStatement, onScenarios 
             <Listen text={qtext(b, field, t)} />
           </div>
           <p>{clarify(b, field, t)}</p>
+          <VoiceField
+            key={field}
+            field={rep ? 'approval' : 'allocation'}
+            label={t('Answer by voice', 'बोलकर जवाब दें')}
+            hint={
+              rep
+                ? t(
+                    'Say the total number of repairs the contractor approved.',
+                    'बताएँ कि ठेकेदार ने कुल कितने सुधार मंज़ूर किए।',
+                  )
+                : t(
+                    'Say how many rupees of the separate payment belong to this batch.',
+                    'बताएँ अलग भुगतान के कितने रुपये इस बैच के हैं।',
+                  )
+            }
+            parse={(raw) => {
+              const n = rep ? Number(raw) : paise(raw)
+              return Number.isSafeInteger(n) && n >= 0 && n <= cap
+            }}
+            apply={(raw) => record(field, rep ? Number(raw) : paise(raw))}
+          />
           {partial ? (
             <form onSubmit={submit}>
               <div className="actionrow">

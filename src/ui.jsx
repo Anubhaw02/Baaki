@@ -125,6 +125,10 @@ export function errors(k, t) {
         'स्थानीय .env फ़ाइल में SARVAM_API_KEY दर्ज करके पेज रिफ़्रेश करें।',
       ),
       auth: t('Check your Sarvam key and access.', 'अपनी Sarvam कुंजी जाँचें।'),
+      workspace: t(
+        'Sign in to your Baaki workspace to use live voice tools.',
+        'बोलकर भरने के लिए Baaki वर्कस्पेस में साइन इन करें।',
+      ),
       credits: t('Sarvam credits have run out.', 'Sarvam क्रेडिट उपलब्ध नहीं हैं।'),
       limit: t('Sarvam is busy. Try again shortly.', 'थोड़ी देर में दोबारा कोशिश करें।'),
       empty: t(
@@ -169,12 +173,17 @@ async function ask(path, payload) {
 export function useSarvam() {
   const [configured, setConfigured] = useState(null)
   const [publicDemo, setPublicDemo] = useState(false)
+  const [workspaceAvailable, setWorkspaceAvailable] = useState(false)
+  const [signedIn, setSignedIn] = useState(false)
   const [entries, setEntries] = useState([])
   const refresh = async () => {
     try {
       const status = await fetch('/api/status', { cache: 'no-store' }).then((r) => r.json())
       setConfigured(!!status.configured)
       setPublicDemo(status.publicDemo === true)
+      setWorkspaceAvailable(status.workspace === true)
+      setSignedIn(status.signedIn === true)
+      return status
     } catch {
       setConfigured(null)
     }
@@ -192,12 +201,12 @@ export function useSarvam() {
       log(data.receipt)
       return data
     } catch (e) {
-      if (e.message === 'key') setConfigured(false)
+      if (e.message === 'key' || e.message === 'workspace') setConfigured(false)
       log({ operation: path.split('?')[0], error: e.message || 'upstream', at: Date.now() })
       throw e
     }
   }
-  return { configured, publicDemo, refresh, entries, ask: request }
+  return { configured, publicDemo, workspaceAvailable, signedIn, refresh, entries, ask: request }
 }
 export function Listen({ text }) {
   const { t, configured, notify, lang, ask, showSarvam } = useApp()

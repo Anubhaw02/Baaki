@@ -32,6 +32,8 @@ import { Settlement, Scenarios, statement } from './Batch.jsx'
 import { Editor } from './Editor.jsx'
 import { SarvamPanel, SarvamButton } from './Sarvam.jsx'
 import { Guide } from './Guide.jsx'
+import { VoiceField } from './Voice.jsx'
+import { WorkspaceLogin, useCloudLedger, workspaceRequest } from './Workspace.jsx'
 import './guide.css'
 
 function Dropdown({ children, name, icon, ariaLabel }) {
@@ -225,6 +227,19 @@ function Payment({ b, save, close }) {
         </p>
       )}
       <form onSubmit={submit}>
+        <VoiceField
+          field="payment"
+          label={t('Enter payment by voice', 'बोलकर भुगतान भरें')}
+          hint={t('Say the amount you received in this new payment.', 'इस नए भुगतान में मिली राशि बताएँ।')}
+          parse={(raw) => {
+            const value = paise(raw)
+            return Number.isSafeInteger(value) && value > 0 && b.paid + value <= 1e12
+          }}
+          apply={(raw) => {
+            set(raw)
+            fail(false)
+          }}
+        />
         <label>
           {t('New payment received (₹)', 'नया भुगतान (₹)')}
           <input
@@ -299,9 +314,12 @@ function App() {
   })
   const { tab, id, demo, modal, mobileList } = view
   const sarvam = useSarvam()
+  const cloud = useCloudLedger(sarvam.signedIn)
   const [message, msg] = useState('')
   const timer = useRef()
-  const list = demo ? db.sample : db.mine
+  const importInput = useRef(null)
+  const mine = sarvam.signedIn ? cloud.ledger?.batches || [] : db.mine
+  const list = demo ? db.sample : mine
   const current = list.find((b) => b.id === id) || list[0]
   const notify = (text) => {
     clearTimeout(timer.current)
@@ -355,39 +373,119 @@ function App() {
     if (commit({ ...db, demo: sample, selected: null }))
       visit({ demo: sample, id: null, tab: 'ledger', mobileList: false })
   }
-  function update(b, info) {
-    if (
-      !commit({
-        ...db,
-        demo,
-        selected: b.id,
-        [demo ? 'sample' : 'mine']: list.map((x) => (b.id === x.id ? b : x)),
-      })
-    )
-      return
+  async function saveMine(batches, changes) {
+    if (!sarvam.signedIn) return commit({ ...db, ...changes, mine: batches })
+    try {
+      await cloud.save(batches)
+      return true
+    } catch (problem) {
+      const messages = {
+        conflict: t(
+          'Another tab saved changes. Copy your draft and reload before trying again.',
+          'दूसरे टैब में बदलाव हुए हैं। अपना ड्राफ़्ट कॉपी करके पेज फिर खोलें।',
+        ),
+        busy: t('A save is in progress. Please wait.', 'बदलाव सेव हो रहे हैं। कुछ देर रुकें।'),
+        workspace: t(
+          'Your session expired. Sign in again before saving.',
+          'सेशन समाप्त हुआ। सेव करने से पहले फिर साइन इन करें।',
+        ),
+      }
+      notify(
+        messages[problem.message] ||
+          t('Could not save to the workspace. Try again.', 'वर्कस्पेस में सेव नहीं हुआ। फिर कोशिश करें।'),
+      )
+      return false
+    }
+  }
+  async function update(b, info) {
+    const batches = list.map((entry) => (b.id === entry.id ? b : entry))
+    const saved = demo
+      ? commit({ ...db, demo, selected: b.id, sample: batches })
+      : await saveMine(batches, { demo, selected: b.id })
+    if (!saved) return
     if (info) notify(info)
     if (modal) close()
   }
-  function create(b) {
-    if (!commit({ ...db, selected: b.id, demo: false, mine: [b, ...db.mine] })) return
+  async function create(b) {
+    if (!(await saveMine([b, ...mine], { selected: b.id, demo: false }))) return
     visit({ tab: 'ledger', demo: false, id: b.id, mobileList: false }, true)
     window.scrollTo(0, 0)
     notify(t('Batch saved to My ledger', 'बैच मेरे खाते में सेव हुआ'))
   }
-  function remove() {
-    if (
-      !commit({ ...db, selected: null, [demo ? 'sample' : 'mine']: list.filter((x) => x.id !== current.id) })
-    )
-      return
+  async function remove() {
+    const batches = list.filter((entry) => entry.id !== current.id)
+    const saved = demo
+      ? commit({ ...db, selected: null, sample: batches })
+      : await saveMine(batches, { selected: null })
+    if (!saved) return
     visit({ id: null }, true)
   }
+  function exportLedger() {
+    const blob = new Blob([JSON.stringify({ format: 'baaki-ledger-v1', batches: mine }, null, 2)], {
+      type: 'application/json',
+    })
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = 'baaki-ledger.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  async function importLedger(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file || !sarvam.signedIn) return
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('size')
+      const backup = JSON.parse(await file.text())
+      if (
+        backup?.format !== 'baaki-ledger-v1' ||
+        !Array.isArray(backup.batches) ||
+        backup.batches.some((batch) => !batch || !valid(batch) || typeof batch.id !== 'string')
+      ) {
+        throw new Error('invalid')
+      }
+      const ids = new Set(mine.map((batch) => batch.id))
+      const additions = backup.batches.filter((batch) => {
+        if (ids.has(batch.id)) return false
+        ids.add(batch.id)
+        return true
+      })
+      if (!additions.length) {
+        notify(t('There are no new batches in this file.', 'इस फ़ाइल में कोई नया बैच नहीं है।'))
+        return
+      }
+      if (await saveMine([...mine, ...additions], {})) {
+        notify(t('Imported ' + additions.length + ' batches.', additions.length + ' बैच जोड़े गए।'))
+      }
+    } catch {
+      notify(t('Choose a valid Baaki ledger export under 2 MB.', '2 MB से छोटी सही Baaki खाता फ़ाइल चुनें।'))
+    }
+  }
   const openNew = () => open('manual')
+  const showWorkspace = () => open('workspace')
+  async function signOut() {
+    try {
+      await workspaceRequest('signout', 'POST')
+      await sarvam.refresh()
+      switchLedger(true)
+    } catch {
+      notify(t('Could not sign out. Try again.', 'साइन आउट नहीं हुआ। फिर कोशिश करें।'))
+    }
+  }
   const title = items.find((x) => x[0] === tab)[2]
   const details = tab === 'ledger'
   const paying = tab === 'payments'
   return (
     <Context.Provider
-      value={{ t, lang: hi ? 'hi-IN' : 'en-IN', ...sarvam, notify, showSarvam: () => open('sarvam') }}
+      value={{
+        t,
+        lang: hi ? 'hi-IN' : 'en-IN',
+        ...sarvam,
+        notify,
+        showWorkspace,
+        showSarvam: () => open('sarvam'),
+      }}
     >
       <header className="top">
         <div className="frame">
@@ -415,6 +513,15 @@ function App() {
             ))}
           </nav>
           <div className="tools">
+            {sarvam.workspaceAvailable && (
+              <button
+                className="outline workspace-access"
+                onClick={sarvam.signedIn ? signOut : showWorkspace}
+              >
+                <Database />
+                <span>{sarvam.signedIn ? t('Sign out', 'साइन आउट') : t('Sign in', 'साइन इन')}</span>
+              </button>
+            )}
             <SarvamButton />
             <Dropdown icon={<Languages />} name={t('English', 'हिन्दी')}>
               {[false, true].map((h) => (
@@ -497,6 +604,23 @@ function App() {
             </button>
           </div>
         </div>
+        {sarvam.signedIn && !demo && cloud.state !== 'ready' && (
+          <div className="hint" role="status">
+            {cloud.state === 'loading'
+              ? t('Loading your workspace…', 'वर्कस्पेस खुल रहा है…')
+              : cloud.state === 'conflict'
+                ? t(
+                    'Records changed in another tab. Reload when you’re ready.',
+                    'दूसरे टैब में रिकॉर्ड बदले। तैयार होने पर फिर खोलें।',
+                  )
+                : t('Workspace unavailable. Check your connection.', 'वर्कस्पेस उपलब्ध नहीं। कनेक्शन जाँचें।')}
+            {cloud.state !== 'loading' && (
+              <button className="link" onClick={cloud.reload}>
+                {t('Reload records', 'रिकॉर्ड फिर लोड करें')}
+              </button>
+            )}
+          </div>
+        )}
         {!current ? (
           <section className="empty card">
             <Garment kind="kurta" />
@@ -524,6 +648,7 @@ function App() {
               b={current}
               update={update}
               onEdit={() => open('edit')}
+              onVoiceEdit={() => open('voiceEdit')}
               onPay={() => open('pay')}
               onStatement={() => open('statement')}
               onScenarios={() => open('scenarios')}
@@ -540,16 +665,55 @@ function App() {
         )}
         <footer>
           <ShieldCheck />
-          {t('Saved in this browser', 'इसी ब्राउज़र में सेव')}
+          {sarvam.signedIn && !demo
+            ? t('Saved in your workspace', 'वर्कस्पेस में सेव')
+            : t('Saved in this browser', 'इसी ब्राउज़र में सेव')}
+          {!demo && mine.length > 0 && (
+            <button className="link" onClick={exportLedger}>
+              {t('Export ledger', 'खाता डाउनलोड करें')}
+            </button>
+          )}
+          {!demo && sarvam.signedIn && (
+            <>
+              <input
+                hidden
+                ref={importInput}
+                type="file"
+                accept=".json,application/json"
+                onChange={importLedger}
+              />
+              <button
+                className="link"
+                disabled={cloud.state !== 'ready'}
+                onClick={() => importInput.current?.click()}
+              >
+                {t('Import ledger', 'खाता आयात करें')}
+              </button>
+            </>
+          )}
           <span>·</span>
           <button onClick={() => open('help')}>{t('How Baaki works', 'Baaki कैसे काम करता है')}</button>
         </footer>
       </main>
-      {(['manual', 'voice'].includes(modal) || (current && modal === 'edit')) && (
+      {modal === 'workspace' && (
+        <WorkspaceLogin
+          close={close}
+          onSuccess={async () => {
+            const status = await sarvam.refresh()
+            if (!status?.signedIn) throw new Error('workspace')
+            visit({ demo: false, id: null, tab: 'ledger', mobileList: false }, true)
+          }}
+        />
+      )}
+      {(['manual', 'voice'].includes(modal) || (current && ['edit', 'voiceEdit'].includes(modal))) && (
         <Editor
-          original={modal === 'edit' ? current : null}
-          initialMode={modal === 'edit' ? 'manual' : modal}
-          save={modal === 'edit' ? (b) => update(b, t('Changes saved', 'बदलाव सेव हुए')) : create}
+          original={['edit', 'voiceEdit'].includes(modal) ? current : null}
+          initialMode={modal === 'voiceEdit' ? 'voice' : modal === 'edit' ? 'manual' : modal}
+          save={
+            ['edit', 'voiceEdit'].includes(modal)
+              ? (b) => update(b, t('Changes saved', 'बदलाव सेव हुए'))
+              : create
+          }
           remove={remove}
           close={close}
         />
