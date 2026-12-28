@@ -1,5 +1,8 @@
 export const models = {
+  speak: 'bulbul:v4-flash',
+  transcribe: 'saaras:v4',
   extract: 'sarvam-105b-conversations',
+  parse: 'sarvam-vision-v1',
 }
 
 export const exampleNote = (t) =>

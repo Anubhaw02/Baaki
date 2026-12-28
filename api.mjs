@@ -1,7 +1,17 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { models } from './src/services.mjs'
 
 const URL = 'https://api.sarvam.ai'
-
+const languages = ['hi-IN', 'en-IN']
+const media = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'mp4',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'application/pdf': 'pdf',
+}
 export class Problem extends Error {
   constructor(status, code) {
     super(code)
@@ -13,7 +23,7 @@ function check(condition, code = 'invalid') {
   if (!condition) throw new Problem(400, code)
 }
 
-export function sarvam(key, transport = fetch) {
+export function sarvam(key, transport = fetch, delay = sleep) {
   // Return metadata only after validating the response for this operation.
   function completed(operation, started, result, id) {
     const receipt = {
@@ -25,17 +35,18 @@ export function sarvam(key, transport = fetch) {
     if (typeof id === 'string' && /^[\w.:-]{1,150}$/.test(id) && !id.includes(key)) receipt.id = id
     return { ...result, receipt }
   }
-  async function call(path, body) {
+  async function call(path, body, timeout = 30000) {
     if (!key) throw new Problem(503, 'key')
+    const form = body instanceof FormData
     const response = await transport(URL + path, {
-      method: 'POST',
+      method: body ? 'POST' : 'GET',
       redirect: 'error',
       headers: {
         'api-subscription-key': key,
-        'content-type': 'application/json',
+        ...(form || !body ? {} : { 'content-type': 'application/json' }),
       },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
+      body: form ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
     })
     if (!response.ok) {
       const reason = { 401: 'auth', 403: 'auth', 402: 'credits', 429: 'limit' }[response.status]
@@ -43,7 +54,74 @@ export function sarvam(key, transport = fetch) {
     }
     return response.json()
   }
+  function upload(buf, type, prefix) {
+    check(media[type] && media[type].length && type.startsWith(prefix) && Buffer.isBuffer(buf) && buf.length)
+    const data = new FormData()
+    data.append('file', new Blob([buf], { type }), 'entry.' + media[type])
+    return data
+  }
   return {
+    async transcribe(buf, type) {
+      const started = performance.now()
+      const form = upload(buf, type, 'audio/')
+      form.set('model', models.transcribe)
+      form.set('mode', 'codemix')
+      const result = await call('/speech-to-text', form)
+      check(result.transcript?.trim(), 'empty')
+      return completed('transcribe', started, { text: result.transcript.trim() }, result.request_id)
+    },
+    async parse(buf, type, lang) {
+      const started = performance.now()
+      check(languages.includes(lang) && ['image/jpeg', 'image/png', 'application/pdf'].includes(type))
+      const form = upload(buf, type, type === 'application/pdf' ? 'application/' : 'image/')
+      form.set('model', models.parse)
+      form.set('language', lang)
+      form.set('output_format', 'json')
+      const created = await call('/doc-ai/v1/job/parse', form)
+      check(/^[a-zA-Z0-9_-]+$/.test(created.job_id || ''), 'upstream')
+      const job = '/doc-ai/v1/job/' + created.job_id
+      let status = created.status
+      const until = Date.now() + 60000
+      while (
+        status === 'pending' ||
+        status === 'processing' ||
+        status === 'running' ||
+        status === 'queued' ||
+        status === 'in_progress'
+      ) {
+        if (Date.now() > until) throw new Problem(504, 'timeout')
+        await delay(1800)
+        status = (await call(job + '/status')).status
+      }
+      if (status !== 'completed') throw new Problem(502, 'incomplete')
+      const result = await call(job + '/results')
+      const doc = result.documents?.[0]
+      if (!doc || doc.partial || result.usage?.pages_failed) throw new Problem(502, 'incomplete')
+      const text = doc.pages
+        .flatMap((page) => page.blocks.map((x) => x.text))
+        .join('\n')
+        .replace(/<\/(tr|table)>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/[ \t]+/g, ' ')
+        .trim()
+      check(text, 'empty')
+      check(text.length <= 6000, 'long')
+      return completed('parse', started, { text }, created.job_id)
+    },
+    async speak({ text, lang }) {
+      const started = performance.now()
+      check(typeof text === 'string' && text.trim() && text.length <= 500 && languages.includes(lang))
+      const result = await call('/text-to-speech', {
+        text,
+        language_code: lang,
+        model: models.speak,
+        speaker: 'shubh_enhi_ads',
+        output_audio_codec: 'wav',
+        enable_preprocessing: true,
+      })
+      check(result.audios?.[0], 'empty')
+      return completed('speak', started, { audio: result.audios[0] }, result.request_id)
+    },
     async extract({ text }) {
       const started = performance.now()
       check(typeof text === 'string' && text.trim() && text.length <= 6000)
