@@ -1,78 +1,64 @@
 # Baaki · बाकी
 
-**Which batch was that ₹120 for?**
+A Hindi and English piecework ledger for a garment worker who needs to know which batches can be closed. The first prototype handles one contractor, one rate per piece, returned items and one separate payment per batch. The proposed Sarvam Year-End Hackathon track is **Stop Procrastinating**. Baaki prepares a settlement statement and keeps unresolved work visible.
 
-Baaki helps garment workers paid by the piece check their earnings with a contractor. Baaki checks how repair approvals and split payments change the balance. It can also turn a work note into a draft using [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions).
+Start with the [walkthrough and presenter notes](WALKTHROUGH.md). In the app, **See example** opens a five-step practice run in the selected language.
 
-> मीरा टेक्सटाइल्स के लिए 100 कुर्ते सिले, 12 रुपये प्रति पीस। 10 कुर्ते मरम्मत के लिए वापस आए। ठीक करके फिर दे दिए। इस बैच के 960 रुपये मिले। 120 रुपये अलग से मिले, पता नहीं किस बैच के थे।
+## Check a work note
 
-A worker stitched 100 kurtas for ₹12 each and repaired 10 of them. The worker received ₹960 for this batch and a separate ₹120. Two questions are still open.
+To try the text extraction on its own, set `SARVAM_API_KEY` in the local `.env` file. Run `node --env-file-if-exists=.env examples/read-note.mjs --hi` for Hindi or omit `--hi` for English. Each run sends a fictional note to Sarvam 105B and uses API credits. Compare the suggested amounts with the quoted text before using them. Run `node --test tests/notes.test.mjs` to try the offline checks.
 
-- How many repaired kurtas did the contractor accept?
-- How much of that ₹120 belongs to this batch?
+## Run locally
 
-## Run the examples
+Use Node 22.13+ or Node 24. In Windows PowerShell, run from the folder containing package.json.
 
-Use Node.js 22.13 or newer. This command-line example has no package dependencies.
-
-```sh
-git clone https://github.com/Anubhaw02/Baaki.git
-cd Baaki
-node --test
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd start
 ```
 
-## Check the balance offline
+Open [Baaki on this computer](http://127.0.0.1:4173). To work on the source with hot reload use `npm.cmd run dev` instead of the build and start commands. Both modes use the same local port. The server binds to the loopback address. It has no public multi-user account or authentication layer.
 
-After checking the work note, try the same fictional batch with different answers. The offline calculator uses the printed example quantities. You can try it without a key or a network connection.
+## A one-minute test
 
-```sh
-# Explore four possibilities while both questions are open.
-node examples/check-batch.mjs
+1. Open **Sample data → Kurta stitching** and choose **View possibilities**. A worker delivered 100 pieces at ₹12 each. Ten needed repair. The worker received ₹960 for the batch and another ₹120 without a confirmed batch reference.
+2. Notice that two explanations have the same ₹120 balance. They disagree about which pieces were accepted.
+3. Select **None yet** and **Yes, all of it**. The balance reaches ₹0 and the batch stays open because the contractor still needs to approve ten repairs.
+4. Choose **Review repairs → Yes, all 10**. The balance becomes ₹120. Select **Record payment**, enter 120, and confirm to settle. Choose **Batch statement** to copy or print a summary. The browser print dialog can save a PDF.
+5. Restore the original samples from the selector beside the page title. New batches always go to **My ledger**. Use the language menu for Hindi.
 
-# The ₹120 belongs here. Only the first 90 pieces were accepted.
-node examples/check-batch.mjs --accepted 0 --applied 120
+A useful field test is to reenact a recent batch with invented figures, then compare Baaki to a paper slip. Count mistaken closures, corrections and time to reach a decision.
 
-# The contractor then approves all ten repairs.
-node examples/check-batch.mjs --accepted 10 --applied 120
+## Optional Sarvam integration
 
-# Try a partial approval and a split payment in Hindi.
-node examples/check-batch.mjs --hi --accepted 4 --applied 40.50
+Manual entry and sample data need no credentials. If needed, copy `.env.example` to `.env` without replacing any existing key. Set `SARVAM_API_KEY` in that file locally. Keep the key private. The server also accepts the environment variable and prioritizes it over the file. After saving, use **Sarvam AI → Recheck**. This checks for a key. **Run live demo** makes billable requests with fictional data and displays each response, model, elapsed time and provider ID when available.
+
+- **Voice entry** sends a browser recording of up to 28 seconds for [Saaras v4 mixed-language transcription](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api). Edit the transcript before extraction.
+- **New batch → Scan slip** sends a JPEG, PNG or PDF of at most 6 MB to [Sarvam Document AI](https://docs.sarvam.ai/doc-ai/parse/overview). Choose the matching interface language and use a short single-batch slip. The server reads the returned text blocks. The original file is not saved to the ledger.
+- **Extract details** sends the checked source text to [Sarvam 105B Conversations](https://docs.sarvam.ai/api/token-factory/chat-completions). The server requests source excerpts and excludes suggestions without a matching quote. A quote does not prove the extracted number is correct. Compare the proposed values with the original and complete missing fields, including zeros. Saving takes an explicit action.
+- **Listen** sends the clarification question to [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) in the selected language.
+
+Try the following synthetic note after adding a key.
+
+> Meera Textiles. Kurta stitching. 100 pieces at 12 rupees per piece. 10 returned for repair and delivered again. 960 rupees paid for this batch. I also got 120 rupees but I am unsure which batch it was for.
+
+Check the transcript and draft. No approval or payment allocation is inferred from this note. A resubmitted garment still needs confirmation. If recognition fails, use **Manual**. **Use example note** fills only a synthetic source note. **Extract details** uses Sarvam credits. Each saved assisted batch keeps its successful request metadata in **Batch record**. The separate recent activity list is kept in memory for this tab until refresh.
+
+## What the math assumes
+
+The settlement engine works in integer paise. Confirmed payments exclude the separate transfer. Count delivered pieces once, including the pieces that came back. The accepted count is delivered minus returned plus explicitly reapproved pieces. Assume that the contractor accepted the pieces that were never returned. The balance is accepted count times the unit price minus confirmed payments and the assigned share of the transfer.
+
+The two largest sources of uncertainty are the returned count times the rate, and the separate payment. The larger value determines the first question. Repairs win ties. The table lists extreme outcomes and preserves equal balances with distinct histories. Partial approvals and split transfers can give intermediate results. Unknown answers remain open. A negative balance requires review. A zero balance with pending repairs stays open.
+
+Assign the remainder of a split transfer to its other batch manually. There is no global bank matching, proof of payment verification, rate change history or automatic handling of deductions. Editing the original payment total replaces the per-payment log after a warning. Statements are personal records based on submitted information.
+
+## Privacy and testing
+
+Use fictional or de-identified records in demos. The browser saves batches and any included source note in local storage, readable to people using that profile. Clearing site data erases them. No cloud sync or encryption at rest is implemented. Keep a copy of important statements. Avoid concurrent edits from different tabs. The app server does not persist requests. Sarvam features send selected inputs to the provider for processing. Only send material you have permission to use.
+
+```powershell
+npm.cmd test
 ```
 
-| Repairs approved | Share of the separate payment | Balance | Next action |
-| ---: | ---: | ---: | --- |
-| 0 | ₹120 | ₹0 | Follow up on 10 repaired kurtas |
-| 10 | ₹120 | ₹120 | Collect payment |
-| 4 | ₹40.50 | ₹127.50 | Follow up on 6 repairs and the unpaid amount |
-
-An omitted answer stays unknown. Use `--accepted` for the number of repaired pieces approved and `--applied` for the amount in rupees assigned to this batch. The first question is the one that could change the balance most. Repairs take priority in a tie.
-
-The calculator counts the pieces that were never returned as accepted. It adds approved repairs once, multiplies by the rate, and subtracts confirmed payments and the assigned amount. Amounts use integer paise. A batch closes only when the work is approved and fully paid. The program processes one rate and one separate payment per batch, and never transfers money.
-
-## Read a work note with Sarvam
-
-The tests use simulated responses and run offline. For a live example, copy `.env.example` to `.env` and add your private [Indus](https://indus.sarvam.ai/) key after `SARVAM_API_KEY=`. Keep this file local. Each command below sends one fictional note to Sarvam and consumes API credits.
-
-```sh
-# Hindi
-node --env-file-if-exists=.env examples/read-note.mjs --hi
-
-# English
-node --env-file-if-exists=.env examples/read-note.mjs
-```
-
-## Check the draft
-
-The terminal prints each suggested value beside a short quote. Here is what to look for in the Hindi example.
-
-| Field | Expected value | Evidence |
-| --- | ---: | --- |
-| Pieces delivered | 100 | 100 कुर्ते सिले |
-| Rate per piece | ₹12 | 12 रुपये प्रति पीस |
-| Returned for repair | 10 | 10 कुर्ते मरम्मत के लिए वापस आए |
-| Confirmed payment | ₹960 | इस बैच के 960 रुपये मिले |
-| Unassigned payment | ₹120 | 120 रुपये अलग से मिले |
-
-The extractor drops fields without an exact source excerpt. A matching quote can still be misinterpreted. Check every value, especially the two payments. A blank means the worker needs to confirm a detail. The example leaves repair approval and payment allocation to the worker and saves nothing to a ledger.
-
-**Sarvam Year-End Hackathon 2026** · Stop Procrastinating
+The JavaScript tests cover arithmetic, ambiguous states, partial amounts, validation and mocked API contracts. The tests run offline without a key. Live integration and worker usability require separate verification.

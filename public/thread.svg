@@ -1,0 +1,55 @@
+<svg viewBox="0 0 370 198" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(13)">
+ <path d="M1 6 6 1l5 5-5 5Z" fill="none" stroke="#ffdcb2" stroke-width=".9"/><circle cx="6" cy="6" r="1.5" fill="#ffe5c9"/>
+ </pattern>
+ <pattern id="indigo" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-10)">
+ <path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z" fill="#d9e9d8"/><circle cx="12" cy="12" r="2.5" fill="#288c82"/><circle cx="0" cy="0" r="2" fill="#f6d9a0"/>
+ </pattern>
+ <pattern id="stripe" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="skewY(6)"><path d="M0 1h7" stroke="#ffe396" stroke-width="1.6"/></pattern>
+ <linearGradient id="silk"><stop stop-color="#dc873a"/><stop offset=".35" stop-color="#ffcc67"/><stop offset="1" stop-color="#da7829"/></linearGradient>
+ <linearGradient id="teal" x2="0" y2="1"><stop stop-color="#5faea2"/><stop offset="1" stop-color="#23796e"/></linearGradient>
+ <radialGradient id="shade"><stop stop-color="#032c23" stop-opacity=".45"/><stop offset="1" stop-color="#032c23" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M6 65C49 9 93 11 131 50s110 55 160 6 76-33 94-40M49 198C68 150 8 131 22 98s62-16 84 15m218 92c5-17 22-36 52-42" stroke="#85c7b1" stroke-opacity=".42" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="4 6"/>
+<ellipse cx="213" cy="169" rx="158" ry="23" fill="url(#shade)"/>
+<!-- Indigo cloth with a block print -->
+<path d="m94 122 99-24 115 29q9 2 8 12t-9 13l-104 23-117-25q-11-17 8-28Z" fill="#b9dbc5"/>
+<path d="m90 126 106-25 112 26q8 1 7 12l-113 26-116-27Z" fill="#327e76"/>
+<path d="m90 126 106-25 112 26q8 1 7 12l-113 26-116-27Z" fill="url(#indigo)"/>
+<path d="M197 150 91 125c-14-3-20 20-5 25l114 26c8 2 13-10 9-18q-2-5-12-8" fill="url(#teal)"/>
+<path d="M197 150 91 125c-14-3-20 20-5 25l114 26c8 2 13-10 9-18q-2-5-12-8" fill="url(#indigo)" opacity=".85"/>
+<path d="M211 164 309 141m-98 27 94-21" stroke="#509586" stroke-width="2"/>
+<!-- Folded rust cloth and cream selvedge -->
+<path d="M111 102 211 80l105 22-3 20-104 25-101-21q-16-9 3-24" fill="#f8bc86"/>
+<path d="m108 102 98-23 105 21q19 4 6 23l-105 25q-8-9-1-21Z" fill="#cf6446"/>
+<path d="M211 127 315 103M214 144 319 120" stroke="#ffeac5" stroke-dasharray="3 3" stroke-width="1.3"/>
+<path d="M211 132 319 107M211 138 319 114" stroke="#ffad6a" stroke-width="2"/>
+<path d="m107 108 99 22m-103-15 101 21m-98-15 99 20" stroke="#ce7653" stroke-width="1.6"/>
+<!-- Top floral fabric -->
+<path d="m96 84 102-23 106 21q13 3 7 13l-3 5-107 24L95 102q-12-9 1-18" fill="#ffe1af"/>
+<path d="m99 84 101-26 106 22q11 2 6 13l-107 24-112-23Z" fill="#e58059"/>
+<path d="m99 84 101-26 106 22q11 2 6 13l-107 24-112-23Z" fill="url(#weave)"/>
+<path d="M200 104 98 82c-15-3-21 16-6 21l108 23c9 2 14-18 0-22" fill="#cb543c"/>
+<path d="M200 104 98 82c-15-3-21 16-6 21l108 23c9 2 14-18 0-22" fill="url(#weave)"/>
+<path d="m157 72 108 22q6 2 5 10" stroke="#ffebbe" stroke-width="10"/>
+<path d="m157 72 108 22q6 2 5 10" stroke="#f59362" stroke-width="2" stroke-dasharray="3 3"/>
+<path d="m211 120 97-22" stroke="#d78254" stroke-width="1.4"/>
+<!-- Gold wooden spool -->
+<g transform="rotate(-14 110 103)">
+<ellipse cx="110" cy="155" rx="42" ry="11" fill="#733824"/>
+<path d="M68 150v5c0 15 84 15 84 0v-5Z" fill="#d2824d"/>
+<ellipse cx="110" cy="150" rx="42" ry="10" fill="#ffdfab"/>
+<path d="M77 64h66v84c0 13-66 13-66 0Z" fill="url(#silk)"/>
+<path d="M77 64h66v84c0 13-66 13-66 0Z" fill="url(#stripe)" opacity=".66"/>
+<path d="m78 88 63 25-63-12m0 19 63-13m-62 32 63-12" stroke="#ffecac" stroke-width="1.3" opacity=".75"/>
+<path d="M68 58c0 17 84 17 84 0v6c0 17-84 17-84 0Z" fill="#b86c39"/>
+<ellipse cx="110" cy="58" rx="42" ry="11.5" fill="#f8d49f"/>
+<ellipse cx="110" cy="58" rx="29" ry="8" stroke="#e8b16e"/>
+<ellipse cx="110" cy="58" rx="12" ry="4.4" fill="#764230"/>
+</g>
+<path d="M108 136C74 130 35 147 47 165c14 22 76 3 59-10-12-9-58 19 10 28s150-29 202-11 16 36-9 24c-21-10 27-40 33-70 7-32-34-26-52-60-10-18-11-30-2-33" stroke="#ffc66c" stroke-width="2.2" stroke-linecap="round"/>
+<g transform="rotate(39 282 40)"><path d="M279.5 23.5a2.7 2.7 0 0 1 5.4 0L282 119Z" fill="#fffbde" stroke="#f3e5bd" stroke-width="1.4"/><ellipse cx="282.2" cy="28" rx="1.2" ry="5" fill="#1c625b"/></g>
+<path d="M288 33c33-10 30 24 52 25s34-20 37-34" stroke="#ffc66c" stroke-width="2" stroke-linecap="round"/>
+<path d="M164 28v17m-8-8h16M331 71v13m-6-6h12M49 107v10m-5-5h10" stroke="#ffdf98" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
