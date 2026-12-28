@@ -20,6 +20,12 @@ npm.cmd start
 
 Open [Baaki on this computer](http://127.0.0.1:4173). To work on the source with hot reload use `npm.cmd run dev` instead of the build and start commands. Both modes use the same local port. The server binds to the loopback address. It has no public multi-user account or authentication layer.
 
+## Public demo on Render
+
+Create a Node web service from the repository. Use `npm ci --include=dev && npm run build` as the build command, `npm start` as the start command, and `/healthz` as the health check. The service uses the port and HTTPS hostname provided by Render.
+
+The public demo includes manual entry, sample batches, settlement calculations and statements in English and Hindi. To try live Sarvam features with a key, follow the local setup above.
+
 ## A one-minute test
 
 1. Open **Sample data → Kurta stitching** and choose **View possibilities**. A worker delivered 100 pieces at ₹12 each. Ten needed repair. The worker received ₹960 for the batch and another ₹120 without a confirmed batch reference.

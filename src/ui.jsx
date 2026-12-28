@@ -168,11 +168,13 @@ async function ask(path, payload) {
 
 export function useSarvam() {
   const [configured, setConfigured] = useState(null)
+  const [publicDemo, setPublicDemo] = useState(false)
   const [entries, setEntries] = useState([])
   const refresh = async () => {
     try {
       const status = await fetch('/api/status', { cache: 'no-store' }).then((r) => r.json())
       setConfigured(!!status.configured)
+      setPublicDemo(status.publicDemo === true)
     } catch {
       setConfigured(null)
     }
@@ -195,7 +197,7 @@ export function useSarvam() {
       throw e
     }
   }
-  return { configured, refresh, entries, ask: request }
+  return { configured, publicDemo, refresh, entries, ask: request }
 }
 export function Listen({ text }) {
   const { t, configured, notify, lang, ask, showSarvam } = useApp()

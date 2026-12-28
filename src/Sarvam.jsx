@@ -25,10 +25,11 @@ const description = (t) => ({
 })
 
 export function SarvamButton() {
-  const { t, showSarvam, configured, entries } = useApp()
+  const { t, showSarvam, configured, publicDemo, entries } = useApp()
   const last = entries[0]
-  const state =
-    configured === null
+  const state = publicDemo
+    ? t('Public demo', 'सार्वजनिक डेमो')
+    : configured === null
       ? t('Check server', 'सर्वर जाँचें')
       : !configured
         ? t('Set up', 'सेटअप')
@@ -103,7 +104,7 @@ async function exampleSlip() {
 }
 
 export function SarvamPanel({ close }) {
-  const { t, configured, refresh, entries, ask, lang } = useApp()
+  const { t, configured, publicDemo, refresh, entries, ask, lang } = useApp()
   const [running, setRunning] = useState('')
   const [demo, setDemo] = useState({})
   const [checking, check] = useState(false)
@@ -169,6 +170,23 @@ export function SarvamPanel({ close }) {
     } finally {
       setRunning('')
     }
+  }
+  if (publicDemo) {
+    return (
+      <Modal title={t('Sarvam AI in Baaki', 'Baaki में Sarvam AI')} close={close}>
+        <p className="hint">
+          {t(
+            'Try Sample data to see how Baaki works. Run Baaki locally with your Sarvam key to try voice entry, slip scanning and read-aloud.',
+            'Baaki आज़माने के लिए नमूना डेटा चुनें। बोलकर भरने, पर्ची स्कैन करने और सुनने के लिए Baaki को अपनी Sarvam कुंजी के साथ अपने कंप्यूटर पर चलाएँ।',
+          )}
+        </p>
+        <p>
+          <a href="https://github.com/Anubhaw02/Baaki#run-locally">
+            {t('Local setup guide', 'अपने कंप्यूटर पर चलाने की जानकारी')}
+          </a>
+        </p>
+      </Modal>
+    )
   }
   return (
     <Modal title={t('Sarvam AI in Baaki', 'Baaki में Sarvam AI')} close={close} wide>

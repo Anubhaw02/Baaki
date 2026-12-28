@@ -7,6 +7,12 @@ import { Problem, sarvam } from './api.mjs'
 const app = express()
 const port = Number(process.env.PORT || 4173)
 const dev = process.argv.includes('--dev')
+const publicDemo = process.env.RENDER === 'true'
+const renderUrl = publicDemo ? new URL(process.env.RENDER_EXTERNAL_URL) : null
+const localHosts = new Set(['127.0.0.1:' + port, 'localhost:' + port])
+if (publicDemo && (dev || renderUrl.protocol !== 'https:')) {
+  throw new Error('Render must serve the production build over HTTPS.')
+}
 function getKey() {
   let file = {}
   try {
@@ -16,12 +22,15 @@ function getKey() {
 }
 app.disable('x-powered-by')
 app.use((req, res, next) => {
-  if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host)) return res.sendStatus(403)
+  const allowed = renderUrl ? req.headers.host === renderUrl.host : localHosts.has(req.headers.host)
+  if (!allowed) return res.sendStatus(403)
   res.set('Referrer-Policy', 'no-referrer')
   next()
 })
+app.get('/healthz', (_, res) => res.sendStatus(200))
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store')
+  if (publicDemo && req.method === 'POST') return res.status(503).json({ error: 'key' })
   if (
     req.method === 'POST' &&
     (req.get('origin') !== 'http://' + req.headers.host || req.get('X-Baaki') !== '1')
@@ -29,7 +38,9 @@ app.use('/api', (req, res, next) => {
     return res.sendStatus(403)
   next()
 })
-app.get('/api/status', (_, res) => res.json({ configured: !!getKey() }))
+app.get('/api/status', (_, res) => {
+  res.json(publicDemo ? { configured: false, publicDemo: true } : { configured: !!getKey() })
+})
 app.post(
   '/api/:operation',
   express.json({ limit: '40kb' }),
@@ -67,4 +78,7 @@ if (dev) {
   })
   app.use(vite.middlewares)
 } else app.use(express.static(fileURLToPath(new URL('./dist/', import.meta.url))))
-app.listen(port, '127.0.0.1', () => console.log('Baaki available at http://127.0.0.1:' + port))
+const host = publicDemo ? '0.0.0.0' : '127.0.0.1'
+app.listen(port, host, () =>
+  console.log('Baaki available at ' + (renderUrl?.origin ?? 'http://127.0.0.1:' + port)),
+)

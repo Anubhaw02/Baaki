@@ -18,7 +18,7 @@ const empty = {
 }
 const today = () => new Date().toLocaleDateString('sv-SE')
 export function Editor({ original, initialMode, save, remove, close }) {
-  const { t, configured, lang, ask } = useApp()
+  const { t, configured, publicDemo, lang, ask } = useApp()
   const [data, set] = useState(() =>
     original
       ? {
@@ -256,7 +256,12 @@ export function Editor({ original, initialMode, save, remove, close }) {
           ) : (
             <p className="hint">
               <Info />
-              {errors('key', t)}
+              {publicDemo
+                ? t(
+                    'Live Sarvam tools are available in the local app. Choose Manual to enter a batch here.',
+                    'Sarvam के लाइव टूल स्थानीय ऐप में उपलब्ध हैं। यहाँ बैच दर्ज करने के लिए खुद भरें चुनें।',
+                  )
+                : errors('key', t)}
             </p>
           )}
           {voice ? (
