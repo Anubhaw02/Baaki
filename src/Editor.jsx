@@ -19,7 +19,7 @@ const empty = {
 }
 const today = () => new Date().toLocaleDateString('sv-SE')
 export function Editor({ original, initialMode, save, remove, close }) {
-  const { t, configured, publicDemo, signedIn, lang, ask } = useApp()
+  const { t, configured, publicDemo, guestVoice, signedIn, lang, ask } = useApp()
   const [data, set] = useState(() =>
     original
       ? {
@@ -39,6 +39,7 @@ export function Editor({ original, initialMode, save, remove, close }) {
   const [recording, setRecording] = useState(false)
   const [correction, setCorrection] = useState('')
   const sourceText = original ? correction : data.note
+  const sourceLimit = guestVoice ? 1600 : 6000
   const [confirmDrop, drop] = useState(false)
   const fieldRefs = useRef()
   const update = (key, value) => {
@@ -166,6 +167,7 @@ export function Editor({ original, initialMode, save, remove, close }) {
   ]
   const voice = mode === 'voice'
   const manual = mode === 'manual'
+  const voiceEnabled = configured || (voice && guestVoice)
   return (
     <Modal close={close} title={original ? t('Edit batch', 'बैच बदलें') : t('New batch', 'नया बैच')}>
       <div className="tabs">
@@ -209,21 +211,26 @@ export function Editor({ original, initialMode, save, remove, close }) {
                   'एक साफ़ पर्ची दें। पर्ची के अनुसार ऐप की भाषा चुनें।',
                 )}
           </p>
-          {configured ? (
+          {voiceEnabled ? (
             <p className="hint">
               <Info />
-              {t(
-                'Recording, uploading or extracting sends that input to Sarvam. Get permission first and remove sensitive details.',
-                'रिकॉर्डिंग, अपलोड या जानकारी निकालने पर डेटा Sarvam को जाता है। पहले अनुमति लें और निजी जानकारी हटाएँ।',
-              )}
+              {guestVoice && voice
+                ? t(
+                    'Try live voice as a guest. Your note goes to Sarvam and saved records stay in this browser.',
+                    'अतिथि के रूप में बोलकर भरें। नोट Sarvam को जाता है और रिकॉर्ड इसी ब्राउज़र में रहते हैं।',
+                  )
+                : t(
+                    'Recording, uploading or extracting sends that input to Sarvam. Get permission first and remove sensitive details.',
+                    'रिकॉर्डिंग, अपलोड या जानकारी निकालने पर डेटा Sarvam को जाता है। पहले अनुमति लें और निजी जानकारी हटाएँ।',
+                  )}
             </p>
           ) : (
             <p className="hint">
               <Info />
               {publicDemo
                 ? t(
-                    'Sign in to use live voice tools, or choose Manual to enter a batch here.',
-                    'लाइव वॉइस के लिए साइन इन करें, या बैच दर्ज करने के लिए खुद भरें चुनें।',
+                    'Sign in for this tool, or choose Manual to enter a batch here.',
+                    'इस टूल के लिए साइन इन करें, या बैच दर्ज करने के लिए खुद भरें चुनें।',
                   )
                 : errors('key', t)}
             </p>
@@ -267,7 +274,7 @@ export function Editor({ original, initialMode, save, remove, close }) {
               rows={5}
               value={sourceText}
               disabled={!!busy || recording}
-              maxLength={6000}
+              maxLength={sourceLimit}
               onChange={(e) => editSource(e.target.value)}
               placeholder={t('Write or paste the details here…', 'यहाँ जानकारी लिखें…')}
             />
@@ -295,7 +302,9 @@ export function Editor({ original, initialMode, save, remove, close }) {
             <button
               className="primary"
               onClick={extract}
-              disabled={!!busy || recording || !configured || !sourceText.trim() || sourceText.length > 6000}
+              disabled={
+                !!busy || recording || !voiceEnabled || !sourceText.trim() || sourceText.length > sourceLimit
+              }
             >
               <Sparkles />
               {t('Extract details', 'जानकारी निकालें')}

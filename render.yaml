@@ -17,6 +17,8 @@ services:
           property: connectionString
       - key: BAAKI_ACCESS_CODE
         generateValue: true
+      - key: BAAKI_GUEST_VOICE
+        value: "true"
       - key: SARVAM_API_KEY
         sync: false
 

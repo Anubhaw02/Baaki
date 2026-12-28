@@ -129,6 +129,12 @@ export function errors(k, t) {
         'Sign in to your Baaki workspace to use live voice tools.',
         'बोलकर भरने के लिए Baaki वर्कस्पेस में साइन इन करें।',
       ),
+      guestLimit: t(
+        'The public voice allowance has been used today. Continue manually or sign in.',
+        'आज की सार्वजनिक वॉइस सीमा पूरी हो गई। हाथ से भरें या साइन इन करें।',
+      ),
+      guestAudio: t('Try a fresh recording under 28 seconds.', '28 सेकंड से कम की नई रिकॉर्डिंग करें।'),
+      guestNote: t('Use a shorter note for guest voice.', 'अतिथि वॉइस के लिए छोटा नोट दें।'),
       credits: t('Sarvam credits have run out.', 'Sarvam क्रेडिट उपलब्ध नहीं हैं।'),
       limit: t('Sarvam is busy. Try again shortly.', 'थोड़ी देर में दोबारा कोशिश करें।'),
       empty: t(
@@ -173,6 +179,7 @@ async function ask(path, payload) {
 export function useSarvam() {
   const [configured, setConfigured] = useState(null)
   const [publicDemo, setPublicDemo] = useState(false)
+  const [guestVoice, setGuestVoice] = useState(false)
   const [workspaceAvailable, setWorkspaceAvailable] = useState(false)
   const [signedIn, setSignedIn] = useState(false)
   const [entries, setEntries] = useState([])
@@ -181,6 +188,7 @@ export function useSarvam() {
       const status = await fetch('/api/status', { cache: 'no-store' }).then((r) => r.json())
       setConfigured(!!status.configured)
       setPublicDemo(status.publicDemo === true)
+      setGuestVoice(status.guestVoice === true)
       setWorkspaceAvailable(status.workspace === true)
       setSignedIn(status.signedIn === true)
       return status
@@ -206,7 +214,7 @@ export function useSarvam() {
       throw e
     }
   }
-  return { configured, publicDemo, workspaceAvailable, signedIn, refresh, entries, ask: request }
+  return { configured, publicDemo, guestVoice, workspaceAvailable, signedIn, refresh, entries, ask: request }
 }
 export function Listen({ text }) {
   const { t, configured, notify, lang, ask, showSarvam } = useApp()

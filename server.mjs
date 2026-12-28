@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { Problem, sarvam } from './api.mjs'
 import { postgres, validLedger, workspace } from './db.mjs'
+import { isGuestWave } from './src/guest-audio.mjs'
 
 const app = express()
 const port = Number(process.env.PORT || 4173)
@@ -16,6 +17,8 @@ const passcode = process.env.BAAKI_ACCESS_CODE || ''
 const cloud =
   publicDemo && databaseUrl && passcode.length >= 24 ? workspace(postgres(databaseUrl), passcode) : null
 if (cloud) await cloud.init()
+const guestVoice = !!cloud && process.env.BAAKI_GUEST_VOICE === 'true'
+const guestOperations = new Set(['transcribe', 'extract', 'voice-value'])
 
 function throttle(limit, period) {
   let count = 0
@@ -59,7 +62,14 @@ app.use('/api', (req, res, next) => {
 app.get('/api/status', async (req, res) => {
   if (!publicDemo) return res.json({ configured: !!getKey() })
   const signedIn = !!(cloud && (await cloud.authorized(req)))
-  res.json({ configured: signedIn && !!getKey(), publicDemo: !signedIn, workspace: !!cloud, signedIn })
+  const keyAvailable = !!getKey()
+  res.json({
+    configured: signedIn && keyAvailable,
+    guestVoice: !signedIn && guestVoice && keyAvailable,
+    publicDemo: !signedIn,
+    workspace: !!cloud,
+    signedIn,
+  })
 })
 const requireWorkspace = async (req, res, next) => {
   if (!cloud || !(await cloud.authorized(req))) return res.status(401).json({ error: 'workspace' })
@@ -81,7 +91,19 @@ app.put('/api/workspace/ledger', requireWorkspace, express.json({ limit: '2mb' }
   if (!saved) return res.status(409).json({ error: 'conflict' })
   res.json(saved)
 })
-const hostedAi = publicDemo ? [requireWorkspace, throttle(30, 60_000)] : []
+const privateVoiceLimit = throttle(30, 60_000)
+const hostedAi = publicDemo
+  ? [
+      async (req, res, next) => {
+        if (cloud && (await cloud.authorized(req))) return privateVoiceLimit(req, res, next)
+        if (!guestVoice || !guestOperations.has(req.params.operation)) {
+          return res.status(401).json({ error: 'workspace' })
+        }
+        req.guestVoice = true
+        next()
+      },
+    ]
+  : []
 
 app.post(
   '/api/:operation',
@@ -91,6 +113,16 @@ app.post(
   async (req, res) => {
     const api = sarvam(getKey())
     const type = req.get('content-type')?.split(';')[0]
+    if (req.guestVoice) {
+      if (!getKey()) return res.status(503).json({ error: 'key' })
+      if (req.params.operation === 'transcribe') {
+        if (type !== 'audio/wav' || !isGuestWave(req.body))
+          return res.status(400).json({ error: 'guestAudio' })
+      } else if (typeof req.body?.text !== 'string' || !req.body.text.trim() || req.body.text.length > 1600) {
+        return res.status(400).json({ error: 'guestNote' })
+      }
+      if (!(await cloud.claimGuestCall(40))) return res.status(429).json({ error: 'guestLimit' })
+    }
     switch (req.params.operation) {
       case 'transcribe':
         return res.json(await api.transcribe(req.body, type))

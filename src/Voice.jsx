@@ -2,9 +2,24 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { errors, useApp } from './ui.jsx'
 import './voice.css'
+import { guestSampleRate, guestWave, maxGuestSeconds } from './guest-audio.mjs'
+
+async function guestClip(blob) {
+  const audio = new OfflineAudioContext(1, 1, guestSampleRate)
+  const decoded = await audio.decodeAudioData(await blob.arrayBuffer())
+  const frames = Math.min(decoded.length, guestSampleRate * maxGuestSeconds)
+  const render = new OfflineAudioContext(1, frames, guestSampleRate)
+  const source = render.createBufferSource()
+  source.buffer = decoded
+  source.connect(render.destination)
+  source.start(0)
+  const mono = await render.startRendering()
+  return new Blob([guestWave(mono.getChannelData(0))], { type: 'audio/wav' })
+}
 
 export function VoiceRecorder({ receive, disabled = false, onBusy = () => {} }) {
-  const { t, ask, configured } = useApp()
+  const { t, ask, configured, guestVoice } = useApp()
+  const enabled = configured || guestVoice
   const [state, setState] = useState('')
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState('')
@@ -34,7 +49,7 @@ export function VoiceRecorder({ receive, disabled = false, onBusy = () => {} }) 
   }
 
   async function start() {
-    if (!configured || disabled || state) return
+    if (!enabled || disabled || state) return
     let stream
     change('opening')
     setError('')
@@ -62,7 +77,7 @@ export function VoiceRecorder({ receive, disabled = false, onBusy = () => {} }) 
         try {
           const clip = new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
           if (!clip.size) throw new Error('empty')
-          const result = await ask('transcribe', clip)
+          const result = await ask('transcribe', guestVoice ? await guestClip(clip) : clip)
           if (mounted.current) receive(result)
         } catch (problem) {
           if (mounted.current) setError(errors(problem.message, t))
@@ -96,7 +111,7 @@ export function VoiceRecorder({ receive, disabled = false, onBusy = () => {} }) 
       <button
         type="button"
         className="outline"
-        disabled={state !== 'record' && (!configured || disabled || !!state)}
+        disabled={state !== 'record' && (!enabled || disabled || !!state)}
         onClick={state === 'record' ? stop : start}
       >
         {state === 'record' ? <Square /> : <Mic />}
@@ -118,7 +133,8 @@ export function VoiceRecorder({ receive, disabled = false, onBusy = () => {} }) 
 }
 
 export function VoiceField({ field, label, hint, parse, apply }) {
-  const { t, configured, ask, publicDemo } = useApp()
+  const { t, configured, guestVoice, ask, publicDemo } = useApp()
+  const enabled = configured || guestVoice
   const [text, setText] = useState('')
   const [draft, setDraft] = useState(null)
   const [recording, setRecording] = useState(false)
@@ -150,7 +166,7 @@ export function VoiceField({ field, label, hint, parse, apply }) {
         <Mic size={16} /> {label}
       </summary>
       <p>{hint}</p>
-      {publicDemo && (
+      {publicDemo && !guestVoice && (
         <p className="hint">{t('Sign in to use live voice tools.', 'बोलकर भरने के लिए साइन इन करें।')}</p>
       )}
       <VoiceRecorder disabled={busy} onBusy={setRecording} receive={(result) => setSource(result.text)} />
@@ -167,7 +183,7 @@ export function VoiceField({ field, label, hint, parse, apply }) {
       <button
         type="button"
         className="outline"
-        disabled={!configured || busy || recording || !text.trim()}
+        disabled={!enabled || busy || recording || !text.trim()}
         onClick={suggest}
       >
         {busy ? t('Reading…', 'पढ़ रहे हैं…') : t('Suggest value', 'राशि या संख्या सुझाएँ')}

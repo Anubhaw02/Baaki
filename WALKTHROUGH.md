@@ -57,7 +57,7 @@ For the example, check that 100, 12, 10, 960 and 120 are in the correct fields. 
 
 Open **Voice edit** on a batch, or choose **Voice or text** from the edit form. Record a single correction, such as “Change the rate to 18 rupees per piece.” Check the transcript, extract the details, and review the highlighted source quote before saving. Fields you did not mention retain their existing values. Use **Enter payment by voice** in **Record payment** to add a payment and **Answer by voice** in **Balance check** to confirm repairs or allocate a payment.
 
-On Render, sign in to a private workspace for live transcription, extraction and Postgres storage. Use the public sample when sharing the ledger workflow. **Export ledger** creates a backup, and **Import ledger** adds missing batches to the signed-in workspace.
+On Render, anyone can use **Voice entry** or **Voice edit** for live transcription and extraction. The guest allowance is 40 Sarvam calls per UTC day across the site. Sign in to a private workspace for Postgres storage, slip scanning, and read-aloud. **Export ledger** creates a backup, and **Import ledger** adds missing batches to the signed-in workspace.
 
 ## Corrections and limits
 

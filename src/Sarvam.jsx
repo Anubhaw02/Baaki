@@ -104,8 +104,18 @@ async function exampleSlip() {
 }
 
 export function SarvamPanel({ close }) {
-  const { t, configured, publicDemo, workspaceAvailable, showWorkspace, refresh, entries, ask, lang } =
-    useApp()
+  const {
+    t,
+    configured,
+    publicDemo,
+    guestVoice,
+    workspaceAvailable,
+    showWorkspace,
+    refresh,
+    entries,
+    ask,
+    lang,
+  } = useApp()
   const [running, setRunning] = useState('')
   const [demo, setDemo] = useState({})
   const [checking, check] = useState(false)
@@ -177,13 +187,17 @@ export function SarvamPanel({ close }) {
       <Modal title={t('Sarvam AI in Baaki', 'Baaki में Sarvam AI')} close={close}>
         <p className="hint">
           {t(
-            'Try Sample data to see how Baaki works. Sign into your hosted workspace or run Baaki locally for voice entry, slip scanning and read-aloud.',
-            'Baaki आज़माने के लिए नमूना डेटा चुनें। बोलकर भरने, पर्ची स्कैन करने और सुनने के लिए वर्कस्पेस में साइन इन करें या Baaki अपने कंप्यूटर पर चलाएँ।',
+            guestVoice
+              ? 'Use Voice entry or Voice edit to try Sarvam without signing in. Sign in for your private ledger, slip scanning, and read-aloud.'
+              : 'Try Sample data or sign into your workspace to use live Sarvam tools.',
+            guestVoice
+              ? 'साइन इन किए बिना वॉइस एंट्री या वॉइस एडिट आज़माएँ। निजी खाता, पर्ची स्कैन और सुनने के लिए साइन इन करें।'
+              : 'नमूना डेटा आज़माएँ या लाइव Sarvam टूल इस्तेमाल करने के लिए साइन इन करें।',
           )}
         </p>
         {workspaceAvailable && (
           <button className="primary" onClick={showWorkspace}>
-            {t('Sign in to use voice', 'बोलकर भरने के लिए साइन इन करें')}
+            {t('Sign in to workspace', 'वर्कस्पेस में साइन इन करें')}
           </button>
         )}
         <p>

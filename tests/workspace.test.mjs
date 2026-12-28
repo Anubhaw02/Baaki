@@ -32,6 +32,9 @@ test('workspace isolates signed-out visitors, persists batches, and rejects stal
     assert.equal(await ledger.signIn(code, response), true)
     assert.equal(await ledger.authorized(request), true)
     assert.deepEqual(await ledger.load(), { version: 0, batches: [] })
+    assert.deepEqual(await Promise.all([ledger.claimGuestCall(2), ledger.claimGuestCall(2)]), [true, true])
+    assert.equal(await ledger.claimGuestCall(2), false)
+    assert.deepEqual(await ledger.load(), { version: 0, batches: [] })
     const first = { ...samples[0], id: 'saved-batch' }
     assert.ok(validLedger({ version: 0, batches: [first] }))
     assert.equal((await ledger.save(0, [first])).version, 1)

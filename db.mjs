@@ -14,6 +14,10 @@ const initialSchema = `
     token_hash text PRIMARY KEY,
     expires_at timestamptz NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS baaki_guest_quota (
+    day date PRIMARY KEY,
+    used integer NOT NULL CHECK (used > 0)
+  );
 `
 
 export function postgres(connectionString) {
@@ -108,6 +112,15 @@ export function workspace(db, passcode) {
       const token = tokenFrom(request)
       if (token) await db.query('DELETE FROM baaki_sessions WHERE token_hash = $1', [tokenHash(token)])
       response.clearCookie(cookie, cookieOptions)
+    },
+    async claimGuestCall(maximum) {
+      const { rows } = await db.query(
+        `INSERT INTO baaki_guest_quota (day, used) VALUES ((now() AT TIME ZONE 'UTC')::date, 1)
+         ON CONFLICT (day) DO UPDATE SET used = baaki_guest_quota.used + 1
+         WHERE baaki_guest_quota.used < $1 RETURNING used`,
+        [maximum],
+      )
+      return rows.length > 0
     },
     async load() {
       const { rows } = await db.query('SELECT version, batches FROM baaki_ledger WHERE id = 1')
